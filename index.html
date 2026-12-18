@@ -29,15 +29,19 @@ p{margin:0;font-size:13px;color:#3E5280;letter-spacing:.08em}
   <p>瓜瓜的十五岁，马上就好 ✦</p>
   <div class="fb" id="fb">
     <p>加载有点慢，可以点下面的备用入口：</p>
-    <a href="app.html">点这里直接打开（备用线路）</a>
-    <a href="https://cdn.jsdelivr.net/gh/Jingyi-Wang1123/guagua15@main/app.html">CDN 页面文件</a>
+    <a id="fb1" href="play.html">点这里直接打开（备用线路）</a>
   </div>
 </div>
 <script>
 (function(){
-  var CDN='https://cdn.jsdelivr.net/gh/Jingyi-Wang1123/guagua15@main/app.html';
-  var FB='app.html';
-  function boot(html){ try{ document.open(); document.write(html); document.close(); return true; }catch(e){ return false; } }
+  var PATH='gh/Jingyi-Wang1123/guagua15@main/play.html';
+  var HOSTS=['https://gcore.jsdelivr.net','https://testingcf.jsdelivr.net','https://cdn.jsdmirror.com'];
+  function boot(html, base){
+    try{
+      html=html.replace(/<base href="[^"]*">/,'<base href="'+base+'">');
+      document.open(); document.write(html); document.close(); return true;
+    }catch(e){ return false; }
+  }
   function fail(){ document.getElementById('fb').style.display='flex'; }
   function get(u, ms){
     return new Promise(function(res, rej){
@@ -45,13 +49,22 @@ p{margin:0;font-size:13px;color:#3E5280;letter-spacing:.08em}
       var t=setTimeout(function(){ if(ctl) ctl.abort(); rej(new Error('timeout')); }, ms);
       fetch(u,{cache:'force-cache',signal:ctl?ctl.signal:undefined}).then(function(r){
         clearTimeout(t); if(!r.ok) throw new Error('http '+r.status); return r.text();
-      }).then(res).catch(function(e){ clearTimeout(t); rej(e); });
+      }).then(function(txt){ res({html:txt, base:u.replace(/play\.html$/,'')}); }).catch(function(e){ clearTimeout(t); rej(e); });
     });
   }
-  get(CDN, 9000).then(function(h){ if(h && h.indexOf('<html')>-1) boot(h); else throw new Error('bad'); })
-    .catch(function(){ return get(FB, 12000); })
-    .then(function(h){ if(h && h.indexOf('<html')>-1) boot(h); else fail(); })
-    .catch(fail);
+  function good(h){ return h && h.indexOf('<html')>-1 && h.indexOf('id="sceneIntro"')>-1; }
+  // 同时问两个 jsDelivr 节点，谁先回来用谁，素材也走同一个节点
+  Promise.any([get('https://gcore.jsdelivr.net/'+PATH, 12000), get('https://testingcf.jsdelivr.net/'+PATH, 12000)]).then(function(r){
+    if(!good(r.html)) throw new Error('bad'); boot(r.html, r.base);
+  }).catch(function(){
+    return get('https://cdn.jsdmirror.com/'+PATH, 15000).then(function(r){
+      if(!good(r.html)) throw new Error('bad'); boot(r.html, r.base);
+    });
+  }).catch(function(){
+    return get('play.html', 15000).then(function(r){
+      if(!good(r.html)) throw new Error('bad'); boot(r.html, r.base);
+    });
+  }).catch(fail);
 })();
 </script>
 </body>
